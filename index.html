@@ -108,6 +108,15 @@ main{max-width:1240px;margin:0 auto;padding:12px 20px 40px;display:grid;gap:20px
 .sheet{background:var(--card);border-radius:24px;padding:22px;width:min(440px,100%);display:grid;gap:14px}
 .sheet h2{font-size:28px}
 .presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.kinds{display:flex;flex-wrap:wrap;gap:8px}
+.kinds button{background:var(--card);border:2px solid var(--line);min-height:40px}
+.kinds button[aria-pressed=true]{background:var(--coral);border-color:var(--coral);color:#fff}
+#other{background:var(--card);border:2px solid var(--line);min-height:48px}
+#otherBox{display:grid;gap:6px;font-weight:700;color:var(--soft);font-size:15px}
+#otherBox b{color:var(--ink);font-size:20px;font-family:"Baloo 2"}
+#otherBox .bar{height:12px}
+#otherBox .bar i{background:linear-gradient(90deg,var(--coral),#ffb347)}
+#list li i{font-style:normal;font-weight:700;color:var(--coral);font-size:14px}
 .presets button{min-height:64px;display:grid;place-items:center;line-height:1.1;background:var(--water2)}
 .presets small{font-weight:600;color:var(--soft);font-size:13px}
 .actions{display:flex;gap:10px;justify-content:flex-end}
@@ -189,11 +198,17 @@ main{max-width:1240px;margin:0 auto;padding:12px 20px 40px;display:grid;gap:20px
     <div class="panel">
       <div id="dayLabel">Oggi</div>
       <div class="big"><span id="drunk">0</span> <small>/ <span id="goalShow">2000</span> ml</small></div>
+
       <div class="bar"><i id="barFill"></i></div>
+      <div id="otherBox">
+        <div>Altre bevande: <b id="oDrunk">0</b> / <span id="oGoal">500</span> ml</div>
+        <div class="bar"><i id="oBar"></i></div>
+      </div>
       <div id="msg">Il cammello ha sete. Inizia con un bicchiere!</div>
       <div class="plusrow">
         <button id="plus" type="button" aria-label="Aggiungi acqua">+</button>
         <div class="quick" id="quick"></div>
+        <button id="other" type="button">+ Altre bevande</button>
       </div>
       <div class="peerow">
         <button id="pee" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C9 7 6 10.5 6 14a6 6 0 0 0 12 0c0-3.5-3-7-6-12z" fill="#f2b705" stroke="#3b2a00" stroke-width="1.5"/></svg>Pipì</button>
@@ -232,7 +247,7 @@ main{max-width:1240px;margin:0 auto;padding:12px 20px 40px;display:grid;gap:20px
   <div class="sheet wide">
     <div class="shead"><h2 id="sTitle">Impostazioni</h2><button id="sClose" type="button" aria-label="Chiudi">×</button></div>
     <section class="card">
-      <h2>Fabbisogno e obiettivo</h2>
+      <h2>Fabbisogno e obiettivi</h2>
       <p>Stima: circa 33 ml per kg di peso, più 500 ml ogni ora di attività fisica e un extra se fa caldo.</p>
       <div class="row">
         <label>Peso (kg)<input id="weight" type="number" min="20" max="250" step="1" inputmode="numeric"></label>
@@ -244,6 +259,10 @@ main{max-width:1240px;margin:0 auto;padding:12px 20px 40px;display:grid;gap:20px
         <label>Obiettivo giornaliero (ml)<input id="goal" type="number" min="250" max="8000" step="50" inputmode="numeric"></label>
         <button id="useNeed" type="button" class="primary">Usa il fabbisogno</button>
       </div>
+      <div class="row">
+        <label>Obiettivo altre bevande (ml)<input id="goalOther" type="number" min="0" max="5000" step="50" inputmode="numeric"></label>
+      </div>
+      <p class="note">Latte, tè, cola e simili hanno un obiettivo a parte: il cammello, il calendario e i promemoria seguono solo l'acqua.</p>
       <p class="note">Indicazione generale, non un consiglio medico: con problemi di reni o cuore chiedi al medico.</p>
     </section>
 
@@ -264,6 +283,7 @@ main{max-width:1240px;margin:0 auto;padding:12px 20px 40px;display:grid;gap:20px
 <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
   <form class="sheet" id="addForm">
     <h2 id="mTitle">Quanta acqua?</h2>
+    <div class="kinds" id="kinds" hidden></div>
     <div class="presets" id="presets"></div>
     <label>Altra quantità (ml)<input id="custom" type="number" min="1" max="5000" step="1" inputmode="numeric" placeholder="es. 180"></label>
     <div class="actions"><button type="button" id="cancel">Annulla</button><button type="submit" class="primary">Aggiungi</button></div>
@@ -279,11 +299,13 @@ const pad = n => String(n).padStart(2, '0');
 const keyOf = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 const parseKey = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
 const fmt = n => Math.round(n).toLocaleString('it-IT');
+const DRINKS = [['latte','Latte'],['te','Tè'],['cola','Cola'],['caffe','Caffè'],['succo','Succo'],['altro','Altro']];
+const DRINK = Object.fromEntries(DRINKS);
 const PRESETS = [[100,'sorso'],[200,'bicchiere'],[250,'tazza'],[330,'lattina'],[500,'bottiglietta'],[750,'borraccia']];
 const QUICK = [200, 250, 500];
 
 const S = {
-  settings: { goal: 2000, weight: 70, activity: 30, climate: 0, rem: { on: false, every: 60, from: '08:00', to: '22:00' } },
+  settings: { goalOther: 500, goal: 2000, weight: 70, activity: 30, climate: 0, rem: { on: false, every: 60, from: '08:00', to: '22:00' } },
   days: {},
   sel: keyOf(new Date()),
   view: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
@@ -312,7 +334,8 @@ const setSync = t => { $('sync').textContent = t; };
 
 /* ---------- derived ---------- */
 const dayOf = k => S.days[k] || { entries: [], goal: S.settings.goal };
-const total = k => dayOf(k).entries.reduce((a, e) => a + e.ml, 0);
+const total = k => dayOf(k).entries.reduce((a, e) => a + (e.kind ? 0 : e.ml), 0);
+const otherTotal = k => dayOf(k).entries.reduce((a, e) => a + (e.kind ? e.ml : 0), 0);
 const goalOf = k => (S.days[k] && S.days[k].entries.length ? S.days[k].goal : S.settings.goal) || 2000;
 const needCalc = () => {
   const s = S.settings;
@@ -354,7 +377,10 @@ function renderToday() {
     p > 0 ? 'Il cammello inizia a colorarsi. Mancano ' + fmt(left) + ' ml.' : 'Il cammello ha sete. Inizia con un bicchiere!';
   setFill(p);
   const list = dayOf(k).entries.slice().reverse();
-  $('list').innerHTML = list.map(e => '<li><b>' + fmt(e.ml) + ' ml</b><span>' + new Date(e.t).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) + '</span><button type="button" data-t="' + Number(e.t) + '" aria-label="Rimuovi">Rimuovi</button></li>').join('');
+  const ot = otherTotal(k), og = +S.settings.goalOther || 0;
+  $('oDrunk').textContent = fmt(ot); $('oGoal').textContent = fmt(og);
+  $('oBar').style.width = (og ? Math.min(100, ot / og * 100) : (ot ? 100 : 0)) + '%';
+  $('list').innerHTML = list.map(e => '<li><b>' + fmt(e.ml) + ' ml' + (e.kind ? ' <i>' + (DRINK[e.kind] || 'Altro') + '</i>' : '') + '</b><span>' + new Date(e.t).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) + '</span><button type="button" data-t="' + Number(e.t) + '" aria-label="Rimuovi">Rimuovi</button></li>').join('');
   $('empty').hidden = list.length > 0;
   const pees = peeOf(k).slice().sort((a, b) => a - b);
   $('peeInfo').textContent = (isToday ? 'Oggi: ' : 'Quel giorno: ') + pees.length + (pees.length === 1 ? ' volta' : ' volte') + (pees.length ? ' · ultima alle ' + hhmm(pees[pees.length - 1]) : '');
@@ -392,25 +418,28 @@ function renderSettings() {
   put('weight', s.weight); put('activity', s.activity); put('climate', s.climate); put('goal', s.goal);
   put('remEvery', s.rem.every); put('remFrom', s.rem.from); put('remTo', s.rem.to);
   $('remOn').checked = !!s.rem.on;
+  put('goalOther', s.goalOther ?? 500);
   $('need').textContent = fmt(needCalc());
 }
 function render() { renderToday(); renderCal(); renderSettings(); remState(); pushSync(); }
 
 /* ---------- actions ---------- */
 let lastAdd = null, toastT;
-function add(ml) {
+function add(ml, kind) {
+  if (!DRINK[kind]) kind = undefined;
   ml = Math.round(+ml);
   if (!(ml > 0) || ml > 5000) return;
   const k = S.sel, was = total(k), g = goalOf(k);
   const d = S.days[k] || (S.days[k] = { entries: [], goal: S.settings.goal });
   if (!d.entries.length) d.goal = S.settings.goal;
   const e = { ml, t: k === keyOf(new Date()) ? Date.now() : parseKey(k).setHours(12, 0, 0, 0) + d.entries.length * 60000 };
+  if (kind) e.kind = kind;
   d.entries.push(e);
   lastAdd = { k, t: e.t };
   saveDay(k); render();
   $('banner').classList.remove('on');
-  if (was < g && was + ml >= g) { const c = $('camel'); c.classList.remove('bounce'); void c.getBBox(); c.classList.add('bounce'); }
-  toast('+' + fmt(ml) + ' ml aggiunti');
+  if (was < g && total(k) >= g) { const c = $('camel'); c.classList.remove('bounce'); void c.getBBox(); c.classList.add('bounce'); }
+  toast('+' + fmt(ml) + ' ml' + (kind ? ' di ' + DRINK[kind].toLowerCase() : '') + ' aggiunti');
 }
 function removeEntry(k, t) {
   const d = S.days[k]; if (!d) return;
@@ -443,9 +472,20 @@ function toast(t) {
 /* ---------- modal ---------- */
 $('presets').innerHTML = PRESETS.map(([ml, n]) => '<button type="button" data-ml="' + ml + '">' + ml + ' ml<small>' + n + '</small></button>').join('');
 $('quick').innerHTML = QUICK.map(ml => '<button type="button" data-ml="' + ml + '">+' + ml + '</button>').join('');
-const openM = () => { $('modal').classList.add('on'); $('custom').value = ''; $('presets').querySelector('button').focus(); };
-const closeM = () => { $('modal').classList.remove('on'); $('plus').focus(); };
-$('plus').addEventListener('click', openM);
+let mKind = null;
+const setKind = k => { mKind = k; $('kinds').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === k))); };
+$('kinds').innerHTML = DRINKS.map(([k, n]) => '<button type="button" data-k="' + k + '" aria-pressed="false">' + n + '</button>').join('');
+$('kinds').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (b) setKind(b.dataset.k); });
+const openM = other => {
+  $('kinds').hidden = !other; $('mTitle').textContent = other ? 'Quale bevanda?' : 'Quanta acqua?';
+  setKind(other ? (mKind && mKind !== 'acqua' ? mKind : 'latte') : null);
+  $('modal').classList.add('on'); $('custom').value = '';
+  (other ? $('kinds').querySelector('[aria-pressed=true]') : $('presets').querySelector('button')).focus();
+  $('modal').dataset.from = other ? 'other' : 'plus';
+};
+const closeM = () => { $('modal').classList.remove('on'); $($('modal').dataset.from || 'plus').focus(); };
+$('plus').addEventListener('click', () => openM(false));
+$('other').addEventListener('click', () => openM(true));
 $('cancel').addEventListener('click', closeM);
 $('modal').addEventListener('click', e => { if (e.target === $('modal')) closeM(); });
 const openS = () => { $('settings').classList.add('on'); $('sClose').focus(); };
@@ -454,9 +494,9 @@ $('gear').addEventListener('click', openS);
 $('sClose').addEventListener('click', closeS);
 $('settings').addEventListener('click', e => { if (e.target === $('settings')) closeS(); });
 document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if ($('modal').classList.contains('on')) closeM(); else if ($('settings').classList.contains('on')) closeS(); });
-$('presets').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { add(b.dataset.ml); closeM(); } });
+$('presets').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { add(b.dataset.ml, $('kinds').hidden ? null : mKind); closeM(); } });
 $('quick').addEventListener('click', e => { const b = e.target.closest('button'); if (b) add(b.dataset.ml); });
-$('addForm').addEventListener('submit', e => { e.preventDefault(); const v = +$('custom').value; if (v > 0) { add(v); closeM(); } else $('custom').focus(); });
+$('addForm').addEventListener('submit', e => { e.preventDefault(); const v = +$('custom').value; if (v > 0) { add(v, $('kinds').hidden ? null : mKind); closeM(); } else $('custom').focus(); });
 $('pee').addEventListener('click', addPee);
 $('peeList').addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (b) removePee(S.sel, +b.dataset.t); });
 $('undo').addEventListener('click', () => { if (lastAdd) { (lastAdd.pee ? removePee : removeEntry)(lastAdd.k, lastAdd.t); lastAdd = null; } $('toast').classList.remove('on'); });
@@ -476,6 +516,7 @@ const num = (id, lo, hi) => { const v = +$(id).value; return v >= lo && v <= hi 
   S.settings[id] = v; $('need').textContent = fmt(needCalc()); saveSettings();
 }));
 $('goal').addEventListener('change', () => { const v = num('goal', 250, 8000); if (v) { S.settings.goal = v; const t = S.days[keyOf(new Date())]; if (t) { t.goal = v; saveDay(keyOf(new Date())); } saveSettings(); render(); } else renderSettings(); });
+$('goalOther').addEventListener('change', () => { const v = num('goalOther', 0, 5000); if (v !== null) { S.settings.goalOther = v; saveSettings(); render(); } else renderSettings(); });
 $('useNeed').addEventListener('click', () => { $('goal').value = needCalc(); $('goal').dispatchEvent(new Event('change')); toast('Obiettivo: ' + fmt(needCalc()) + ' ml'); });
 
 /* ---------- reminders ---------- */
@@ -656,7 +697,7 @@ function apply(snap) {
   snap.docs.forEach(d => {
     const v = d.data(); if (!v) return;
     if (d.id === 'settings') { const { kind, ...rest } = v; S.settings = { ...S.settings, ...rest, rem: { ...S.settings.rem, ...(rest.rem || {}) } }; }
-    else if (v.kind === 'day' && Array.isArray(v.entries)) days[d.id] = { goal: +v.goal || S.settings.goal, entries: v.entries.map(e => ({ ml: +e.ml || 0, t: +e.t || 0 })), pee: Array.isArray(v.pee) ? v.pee.map(Number).filter(x => x > 0) : [] };
+    else if (v.kind === 'day' && Array.isArray(v.entries)) days[d.id] = { goal: +v.goal || S.settings.goal, entries: v.entries.map(e => { const o = { ml: +e.ml || 0, t: +e.t || 0 }; if (DRINK[e.kind]) o.kind = e.kind; return o; }), pee: Array.isArray(v.pee) ? v.pee.map(Number).filter(x => x > 0) : [] };
   });
   S.days = days;
 }
