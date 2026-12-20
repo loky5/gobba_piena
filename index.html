@@ -4,8 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gobba piena</title>
-<meta name="claude:search" content="Un diario dell'acqua che bevi ogni giorno, con un cammello colorato che si riempie di colore man mano che ti avvicini all'obiettivo. Premi il pulsante + per aggiungere qualsiasi quantità, calcola il fabbisogno giornaliero, imposta l'obiettivo e guarda i giorni passati in un calendario. Promemoria per bere con notifiche quando è installato come app desktop o aperto nel browser. Simile a un water tracker o un'app di idratazione.">
+<meta name="claude:search" content="Un diario dell'acqua che bevi ogni giorno, con un cammello colorato che si riempie di colore man mano che ti avvicini all'obiettivo. Premi il pulsante + per aggiungere qualsiasi quantità, calcola il fabbisogno giornaliero, imposta l'obiettivo e guarda i giorni passati in un calendario. Promemoria per bere con notifiche push anche ad app chiusa quando è aggiunto alla schermata Home. Simile a un water tracker o un'app di idratazione.">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["notifications", "menu-bar"]}</script>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#1683f5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gobba piena">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -351,7 +357,7 @@ function renderSettings() {
   $('remOn').checked = !!s.rem.on;
   $('need').textContent = fmt(needCalc());
 }
-function render() { renderToday(); renderCal(); renderSettings(); remState(); }
+function render() { renderToday(); renderCal(); renderSettings(); remState(); pushSync(); }
 
 /* ---------- actions ---------- */
 let lastAdd = null, toastT;
@@ -428,6 +434,15 @@ async function remState() {
   btn.hidden = true;
   if (!r.on) { $('remStatus').textContent = 'Spenti.'; return; }
   const base = 'Ogni ' + $('remEvery').selectedOptions[0].textContent + ', dalle ' + r.from + ' alle ' + r.to + ', finché non raggiungi l\'obiettivo.';
+  if (P.key) {
+    if (P.sub) { $('remStatus').textContent = base + ' Notifiche push attive: arrivano anche ad app chiusa, con qualche minuto di scarto.'; btn.textContent = 'Disattiva notifiche push'; btn.hidden = false; btn.onclick = pushDisable; return; }
+    if (!('PushManager' in window) || !('Notification' in window)) {
+      $('remStatus').textContent = P.ios && !P.standalone ? base + ' Su iPhone: tocca Condividi, poi "Aggiungi alla schermata Home", apri Gobba piena dalla Home e attiva qui le notifiche.' : base + ' Questo browser non supporta le notifiche push: compare solo un avviso nella pagina aperta.';
+      return;
+    }
+    if (Notification.permission === 'denied') { $('remStatus').textContent = 'Notifiche bloccate: riattivale nelle impostazioni del browser o del telefono per questa app.'; return; }
+    $('remStatus').textContent = base + ' Attiva le notifiche push per riceverle anche quando l\'app è chiusa.'; btn.textContent = 'Attiva notifiche push'; btn.hidden = false; btn.onclick = pushEnable; return;
+  }
   if (desk && desk.notification) {
     let st = 'unavailable'; try { st = await desk.permissions.state('notifications'); } catch (e) {}
     if (st === 'granted') { $('remStatus').textContent = base + ' Notifiche attive mentre l\'app è aperta (anche ridotta nella barra dei menu).'; }
@@ -462,7 +477,7 @@ function tick() {
   const text = 'È ora di bere! Mancano ' + fmt(left) + ' ml al tuo obiettivo.';
   $('bannerText').textContent = text; $('banner').classList.add('on');
   if (desk && desk.notification) desk.notification.show({ body: '🐫 ' + text }).catch(() => {});
-  else if (webNotif() && Notification.permission === 'granted') { try { new Notification('Gobba piena', { body: text }); } catch (e) {} }
+  else if (webNotif() && !P.sub && Notification.permission === 'granted') { try { new Notification('Gobba piena', { body: text }); } catch (e) {} }
 }
 setInterval(tick, 30000);
 function drawIcon(px) {
@@ -491,6 +506,52 @@ async function setupTray() {
     ] });
   } catch (e) {}
 }
+
+/* ---------- push (versione web su Vercel) ---------- */
+const P = { key: null, reg: null, sub: null, sent: '', t: 0,
+  ios: /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
+  standalone: matchMedia('(display-mode: standalone)').matches || navigator.standalone === true };
+const b64u = s => { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+function pushBody() {
+  const k = keyOf(new Date()), ents = dayOf(k).entries;
+  return { subscription: P.sub.toJSON(), rem: S.settings.rem, tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    day: k, total: total(k), goal: goalOf(k), last: ents.length ? Math.max(...ents.map(e => e.t)) : 0 };
+}
+async function pushPost(body) {
+  const r = await fetch('api/push', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+}
+function pushSync(now) {
+  if (!P.sub || !S.ready) return;
+  clearTimeout(P.t);
+  P.t = setTimeout(() => {
+    const b = pushBody(), j = JSON.stringify(b);
+    if (j === P.sent) return;
+    pushPost(b).then(() => { P.sent = j; }, () => {});
+  }, now ? 0 : 1500);
+}
+async function pushEnable() {
+  try {
+    if (await Notification.requestPermission() !== 'granted') { remState(); return; }
+    P.sub = await P.reg.pushManager.getSubscription() || await P.reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(P.key) });
+    await pushPost(pushBody()); P.sent = JSON.stringify(pushBody());
+    toast('Notifiche push attivate');
+  } catch (e) { toast('Non riesco ad attivare le notifiche push'); P.sub = null; }
+  remState();
+}
+async function pushDisable() {
+  try { if (P.sub) { await pushPost({ action: 'unsubscribe', subscription: P.sub.toJSON() }).catch(() => {}); await P.sub.unsubscribe(); } } catch (e) {}
+  P.sub = null; P.sent = ''; toast('Notifiche push disattivate'); remState();
+}
+async function pushInit() {
+  if (window.claude || !('serviceWorker' in navigator) || !window.isSecureContext) return;
+  try { P.reg = await navigator.serviceWorker.register('sw.js'); } catch (e) { return; }
+  try { const r = await fetch('api/push', { cache: 'no-store' }); if (r.ok) P.key = (await r.json()).key || null; } catch (e) {}
+  if (!P.key) return;
+  try { if ('PushManager' in window) P.sub = await P.reg.pushManager.getSubscription(); } catch (e) {}
+  remState(); pushSync(true);
+}
+pushInit();
 
 /* ---------- boot ---------- */
 loadLocal();
