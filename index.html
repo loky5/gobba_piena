@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gobba piena</title>
+<meta name="claude:search" content="Un diario dell'acqua che bevi ogni giorno, con un cammello colorato che si riempie di colore man mano che ti avvicini all'obiettivo. Premi il pulsante + per aggiungere qualsiasi quantità, calcola il fabbisogno giornaliero, imposta l'obiettivo e guarda i giorni passati in un calendario. Promemoria per bere con notifiche quando è installato come app desktop o aperto nel browser. Simile a un water tracker o un'app di idratazione.">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["notifications", "menu-bar"]}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#dff3ff,#0a1a2c);--card:light-dark(#ffffff,#112842);--ink:light-dark(#0b2540,#e6f2ff);--soft:light-dark(#4a6684,#9db6d1);
+--water:light-dark(#1683f5,#4aa8ff);--water2:light-dark(#bfe3ff,#1b3c60);--coral:light-dark(#ff5a5f,#ff7a7e);--sand:light-dark(#ffd98a,#d9a64a);--line:light-dark(#cfe4f5,#21405f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:"Baloo 2",Nunito,sans-serif;line-height:1.05;margin:0}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:14px;min-height:44px;padding:0 16px;background:var(--water2);font-weight:700}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+input,select{font-size:16px;min-height:44px;border:2px solid var(--line);border-radius:12px;background:var(--card);padding:0 12px;width:100%}
+label{font-weight:700;font-size:14px;color:var(--soft);display:grid;gap:4px}
+header{max-width:1240px;margin:0 auto;padding:18px 20px 0;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header h1{font-size:clamp(32px,6vw,48px);color:var(--water)}
+#sync{font-size:13px;color:var(--soft)}
+main{max-width:1240px;margin:0 auto;padding:12px 20px 40px;display:grid;gap:20px}
+.hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;align-items:center;background:linear-gradient(180deg,var(--water2),transparent 85%);border-radius:28px;padding:18px}
+@media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}}
+.stage{position:relative}
+#camel{width:100%;height:auto;display:block;max-height:min(52vh,440px)}
+#camel.bounce{animation:hop .7s ease}
+@keyframes hop{30%{transform:translateY(-14px) rotate(-2deg)}60%{transform:translateY(0)}80%{transform:translateY(-5px)}}
+.pct{position:absolute;left:14px;top:10px;font-family:"Baloo 2";font-weight:800;font-size:clamp(36px,7vw,60px);color:var(--water)}
+.panel{display:grid;gap:14px}
+#dayLabel{font-weight:700;color:var(--soft)}
+.big{font-size:clamp(40px,7vw,64px);font-weight:800}
+.big small{font-size:.42em;color:var(--soft);font-weight:600}
+.bar{height:18px;border-radius:99px;background:var(--card);overflow:hidden;border:2px solid var(--line)}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--water),#3fd0ff);border-radius:99px;transition:width .6s}
+#msg{font-weight:700;min-height:1.5em}
+.plusrow{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#plus{width:84px;height:84px;border-radius:50%;background:var(--coral);color:#fff;font-size:52px;line-height:1;font-family:"Baloo 2";box-shadow:0 8px 0 light-dark(#d63e44,#b8383c);transition:transform .1s}
+#plus:active{transform:translateY(5px);box-shadow:0 3px 0 light-dark(#d63e44,#b8383c)}
+#plus:disabled{opacity:.5}
+.quick{display:flex;gap:8px;flex-wrap:wrap}
+.quick button{background:var(--card);border:2px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:20px;align-items:start}
+.card{background:var(--card);border-radius:24px;padding:20px;display:grid;gap:14px;border:2px solid var(--line)}
+.card h2{font-size:26px}
+.card p{margin:0;color:var(--soft)}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;align-items:end}
+#list{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:260px;overflow:auto}
+#list li{display:flex;align-items:center;gap:10px;padding:6px 6px 6px 12px;border-radius:12px;background:var(--bg)}
+#list li b{flex:1}
+#list li span{color:var(--soft);font-size:14px}
+#list button{min-height:36px;padding:0 10px;background:transparent;color:var(--coral)}
+.calhead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.calhead h3{font-size:22px;text-transform:capitalize}
+.calhead button{width:44px;padding:0}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.cal .wd{font-size:13px;font-weight:700;color:var(--soft);text-align:center}
+.cal button{position:relative;aspect-ratio:1;min-height:0;padding:0;border-radius:12px;background:var(--bg);overflow:hidden;font-weight:700;font-size:15px;border:2px solid transparent}
+.cal button i{position:absolute;left:0;right:0;bottom:0;background:var(--water);opacity:.35}
+.cal button span{position:relative}
+.cal button.full{background:var(--water);color:#fff}
+.cal button.full i{display:none}
+.cal button.today{border-color:var(--coral)}
+.cal button.sel{outline:3px solid var(--ink);outline-offset:-1px}
+.cal button:disabled{opacity:.35;cursor:default}
+.stats{display:flex;gap:18px;flex-wrap:wrap}
+.stats div{font-size:14px;color:var(--soft)}
+.stats b{display:block;font-family:"Baloo 2";font-size:30px;color:var(--ink)}
+.need{font-family:"Baloo 2";font-size:34px;font-weight:800;color:var(--water)}
+.toggle{display:flex;align-items:center;gap:10px;font-weight:700}
+.toggle input{width:24px;min-height:24px;height:24px;accent-color:var(--coral)}
+.note{font-size:13px;color:var(--soft)}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%) translateY(140%);background:var(--ink);color:var(--bg);border-radius:16px;padding:8px 8px 8px 16px;display:flex;gap:10px;align-items:center;transition:transform .25s;z-index:20;max-width:calc(100% - 24px)}
+#toast.on{transform:translateX(-50%)}
+#toast button{background:var(--coral);color:#fff}
+#banner{display:none;background:var(--sand);color:#3b2a00;border-radius:16px;padding:10px 16px;font-weight:700;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
+#banner.on{display:flex}
+#banner button{background:#3b2a00;color:#ffd98a}
+.modal{position:fixed;inset:0;background:rgb(5 20 40/.5);display:none;place-items:center;z-index:30;padding:16px}
+.modal.on{display:grid}
+.sheet{background:var(--card);border-radius:24px;padding:22px;width:min(440px,100%);display:grid;gap:14px}
+.sheet h2{font-size:28px}
+.presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.presets button{min-height:64px;display:grid;place-items:center;line-height:1.1;background:var(--water2)}
+.presets small{font-weight:600;color:var(--soft);font-size:13px}
+.actions{display:flex;gap:10px;justify-content:flex-end}
+.primary{background:var(--water);color:#fff}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Gobba piena</h1>
+  <span id="sync">Caricamento…</span>
+</header>
+<main>
+  <div id="banner"><span id="bannerText">È ora di un bicchiere d'acqua!</span><button id="bannerAdd" type="button">+ 250 ml</button></div>
+
+  <section class="hero">
+    <div class="stage">
+      <div class="pct" id="pct">0%</div>
+      <svg id="camel" viewBox="0 0 340 290" role="img" aria-label="Cammello che si colora man mano che bevi">
+        <defs>
+          <filter id="grey"><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncR type="linear" slope=".55" intercept=".42"/><feFuncG type="linear" slope=".55" intercept=".42"/><feFuncB type="linear" slope=".55" intercept=".45"/></feComponentTransfer></filter>
+          <clipPath id="fillclip"><rect id="fillrect" x="0" y="290" width="340" height="300"/></clipPath>
+          <g id="cm">
+            <!-- tail -->
+            <path d="M74 150 Q58 170 66 200" stroke="#d98f2f" stroke-width="7" fill="none" stroke-linecap="round"/>
+            <path d="M66 196 l-9 16 l10 -4 l2 11 l6 -15 z" fill="#8b4fd8"/>
+            <!-- back legs -->
+            <rect x="92" y="175" width="20" height="85" rx="10" fill="#e39a3b"/>
+            <rect x="120" y="178" width="20" height="82" rx="10" fill="#f0ad4e"/>
+            <!-- front legs -->
+            <rect x="196" y="178" width="20" height="82" rx="10" fill="#e39a3b"/>
+            <rect x="224" y="175" width="20" height="85" rx="10" fill="#f0ad4e"/>
+            <rect x="90" y="250" width="24" height="12" rx="6" fill="#7a4a22"/>
+            <rect x="118" y="250" width="24" height="12" rx="6" fill="#7a4a22"/>
+            <rect x="194" y="250" width="24" height="12" rx="6" fill="#7a4a22"/>
+            <rect x="222" y="250" width="24" height="12" rx="6" fill="#7a4a22"/>
+            <!-- leg bands -->
+            <rect x="120" y="232" width="20" height="6" fill="#2ec4b6"/>
+            <rect x="224" y="232" width="20" height="6" fill="#2ec4b6"/>
+            <!-- humps -->
+            <circle cx="128" cy="124" r="40" fill="#f2a93f"/>
+            <circle cx="190" cy="122" r="37" fill="#f2a93f"/>
+            <!-- body -->
+            <ellipse cx="165" cy="165" rx="92" ry="44" fill="#f7bd5c"/>
+            <ellipse cx="160" cy="185" rx="62" ry="18" fill="#ffd27f" opacity=".7"/>
+            <!-- blanket -->
+            <path d="M92 138 Q160 98 228 138 L224 182 Q160 198 96 182 Z" fill="#ff5a6e"/>
+            <path d="M96 160 l12 -10 l12 10 l12 -10 l12 10 l12 -10 l12 10 l12 -10 l12 10 l12 -10 l12 10 l12 -10 l12 10" stroke="#ffd23f" stroke-width="6" fill="none" stroke-linejoin="round"/>
+            <path d="M96 176 Q160 190 224 176" stroke="#2ec4b6" stroke-width="5" fill="none"/>
+            <circle cx="104" cy="190" r="6" fill="#8b4fd8"/><circle cx="128" cy="195" r="6" fill="#ffd23f"/><circle cx="152" cy="197" r="6" fill="#2ec4b6"/>
+            <circle cx="176" cy="197" r="6" fill="#8b4fd8"/><circle cx="200" cy="194" r="6" fill="#ffd23f"/><circle cx="220" cy="189" r="6" fill="#2ec4b6"/>
+            <!-- neck -->
+            <path d="M222 168 Q248 152 252 112 L264 70 L292 78 L278 120 Q272 172 240 188 Z" fill="#f7bd5c"/>
+            <!-- head -->
+            <ellipse cx="282" cy="70" rx="30" ry="23" fill="#f7bd5c"/>
+            <ellipse cx="306" cy="80" rx="18" ry="15" fill="#ffd9a0"/>
+            <ellipse cx="266" cy="47" rx="7" ry="12" fill="#e39a3b" transform="rotate(-18 266 47)"/>
+            <ellipse cx="266" cy="49" rx="3.5" ry="7" fill="#ff9fb0" transform="rotate(-18 266 49)"/>
+            <!-- tuft / flower -->
+            <circle cx="284" cy="46" r="7" fill="#ff5a6e"/><circle cx="294" cy="44" r="7" fill="#ffd23f"/><circle cx="289" cy="38" r="7" fill="#2ec4b6"/><circle cx="289" cy="44" r="4" fill="#fff"/>
+            <!-- eye -->
+            <ellipse cx="288" cy="66" rx="6" ry="7" fill="#1d1d2b"/>
+            <circle cx="290" cy="63.5" r="2.2" fill="#fff"/>
+            <path d="M281 58 l-4 -4 M286 56 l-2 -5 M291 56 l0 -5" stroke="#1d1d2b" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="296" cy="82" r="6" fill="#ff8fa3" opacity=".75"/>
+            <circle cx="316" cy="76" r="2.2" fill="#7a4a22"/>
+            <path d="M304 89 Q312 95 320 88" stroke="#7a4a22" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+          </g>
+        </defs>
+        <ellipse cx="170" cy="266" rx="120" ry="10" fill="currentColor" opacity=".08"/>
+        <use href="#cm" filter="url(#grey)"/>
+        <g clip-path="url(#fillclip)"><use href="#cm"/></g>
+        <path id="wave" d="" fill="none" stroke="#1683f5" stroke-width="3" stroke-linecap="round" opacity=".55"/>
+      </svg>
+    </div>
+    <div class="panel">
+      <div id="dayLabel">Oggi</div>
+      <div class="big"><span id="drunk">0</span> <small>/ <span id="goalShow">2000</span> ml</small></div>
+      <div class="bar"><i id="barFill"></i></div>
+      <div id="msg">Il cammello ha sete. Inizia con un bicchiere!</div>
+      <div class="plusrow">
+        <button id="plus" type="button" aria-label="Aggiungi acqua">+</button>
+        <div class="quick" id="quick"></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Bevuto oggi</h2>
+      <ul id="list"></ul>
+      <p id="empty">Ancora niente. Premi + per aggiungere.</p>
+    </section>
+
+    <section class="card">
+      <div class="calhead">
+        <button id="prev" type="button" aria-label="Mese precedente">‹</button>
+        <h3 id="month"></h3>
+        <button id="next" type="button" aria-label="Mese successivo">›</button>
+      </div>
+      <div class="cal" id="cal"></div>
+      <div class="stats">
+        <div><b id="streak">0</b>giorni di fila</div>
+        <div><b id="hits">0</b>obiettivi nel mese</div>
+        <div><b id="avg">0</b>media ml/giorno</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Fabbisogno e obiettivo</h2>
+      <p>Stima: circa 33 ml per kg di peso, più 500 ml ogni ora di attività fisica e un extra se fa caldo.</p>
+      <div class="row">
+        <label>Peso (kg)<input id="weight" type="number" min="20" max="250" step="1" inputmode="numeric"></label>
+        <label>Attività (min/giorno)<input id="activity" type="number" min="0" max="600" step="5" inputmode="numeric"></label>
+        <label>Clima<select id="climate"><option value="0">Normale</option><option value="300">Caldo</option><option value="600">Molto caldo</option></select></label>
+      </div>
+      <div class="need"><span id="need">0</span> ml al giorno</div>
+      <div class="row">
+        <label>Obiettivo giornaliero (ml)<input id="goal" type="number" min="250" max="8000" step="50" inputmode="numeric"></label>
+        <button id="useNeed" type="button" class="primary">Usa il fabbisogno</button>
+      </div>
+      <p class="note">Indicazione generale, non un consiglio medico: con problemi di reni o cuore chiedi al medico.</p>
+    </section>
+
+    <section class="card">
+      <h2>Promemoria per bere</h2>
+      <label class="toggle"><input id="remOn" type="checkbox"> Ricordami di bere</label>
+      <div class="row">
+        <label>Ogni<select id="remEvery"><option value="30">30 min</option><option value="60">1 ora</option><option value="90">1 ora e mezza</option><option value="120">2 ore</option></select></label>
+        <label>Dalle<input id="remFrom" type="time"></label>
+        <label>Alle<input id="remTo" type="time"></label>
+      </div>
+      <p id="remStatus" class="note"></p>
+      <div class="plusrow"><button id="remBtn" type="button" hidden></button></div>
+    </section>
+  </div>
+</main>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <form class="sheet" id="addForm">
+    <h2 id="mTitle">Quanta acqua?</h2>
+    <div class="presets" id="presets"></div>
+    <label>Altra quantità (ml)<input id="custom" type="number" min="1" max="5000" step="1" inputmode="numeric" placeholder="es. 180"></label>
+    <div class="actions"><button type="button" id="cancel">Annulla</button><button type="submit" class="primary">Aggiungi</button></div>
+  </form>
+</div>
+
+<div id="toast" role="status"><span id="toastText"></span><button id="undo" type="button">Annulla</button></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, '0');
+const keyOf = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const parseKey = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+const fmt = n => Math.round(n).toLocaleString('it-IT');
+const PRESETS = [[100,'sorso'],[200,'bicchiere'],[250,'tazza'],[330,'lattina'],[500,'bottiglietta'],[750,'borraccia']];
+const QUICK = [200, 250, 500];
+
+const S = {
+  settings: { goal: 2000, weight: 70, activity: 30, climate: 0, rem: { on: false, every: 60, from: '08:00', to: '22:00' } },
+  days: {},
+  sel: keyOf(new Date()),
+  view: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+  ready: false, mode: 'local', db: null, uid: null, lastNotify: 0
+};
+
+/* ---------- storage ---------- */
+const LS = 'gobba-piena-v1';
+function loadLocal() {
+  try { const j = JSON.parse(localStorage.getItem(LS) || 'null'); if (j) { Object.assign(S.settings, j.settings || {}); S.days = j.days || {}; } } catch (e) {}
+}
+function saveLocal() { try { localStorage.setItem(LS, JSON.stringify({ settings: S.settings, days: S.days })); } catch (e) {} }
+const queues = {};
+function writeDoc(id, body) {
+  if (S.mode !== 'db') { saveLocal(); return; }
+  const ref = S.db.collection('data/users/' + S.uid).doc(id);
+  const run = () => (body ? ref.set(body) : ref.delete()).catch(e => { setSync('Non salvato: ' + (e && e.code || 'errore')); });
+  queues[id] = (queues[id] || Promise.resolve()).then(run);
+}
+const saveDay = k => { const d = S.days[k]; writeDoc(k, d && d.entries.length ? { kind: 'day', date: k, goal: d.goal, entries: d.entries } : null); };
+let setT;
+const saveSettings = () => { clearTimeout(setT); setT = setTimeout(() => writeDoc('settings', { kind: 'settings', ...S.settings }), 500); };
+const setSync = t => { $('sync').textContent = t; };
+
+/* ---------- derived ---------- */
+const dayOf = k => S.days[k] || { entries: [], goal: S.settings.goal };
+const total = k => dayOf(k).entries.reduce((a, e) => a + e.ml, 0);
+const goalOf = k => (S.days[k] && S.days[k].entries.length ? S.days[k].goal : S.settings.goal) || 2000;
+const needCalc = () => {
+  const s = S.settings;
+  return Math.round(((+s.weight || 0) * 33 + (+s.activity || 0) / 60 * 500 + (+s.climate || 0)) / 50) * 50;
+};
+
+/* ---------- camel fill ---------- */
+let shown = 0, anim;
+function setFill(p) {
+  cancelAnimationFrame(anim);
+  const from = shown, to = Math.min(1, p), t0 = performance.now();
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const step = now => {
+    const k = reduce ? 1 : Math.min(1, (now - t0) / 700), e = 1 - (1 - k) ** 3;
+    shown = from + (to - from) * e;
+    const top = 36, bottom = 263, y = bottom - (bottom - top) * shown;
+    $('fillrect').setAttribute('y', y);
+    let d = '';
+    if (shown > 0.01 && shown < 0.99) { d = 'M40 ' + y; for (let x = 40; x <= 330; x += 10) d += ' L' + x + ' ' + (y + Math.sin((x + now / 60) / 14) * 2.5).toFixed(1); }
+    $('wave').setAttribute('d', d);
+    if (k < 1) anim = requestAnimationFrame(step);
+  };
+  anim = requestAnimationFrame(step);
+}
+
+/* ---------- render ---------- */
+function renderToday() {
+  const k = S.sel, t = total(k), g = goalOf(k), p = t / g;
+  const isToday = k === keyOf(new Date());
+  $('dayLabel').textContent = isToday ? 'Oggi' : parseKey(k).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
+  $('drunk').textContent = fmt(t);
+  $('goalShow').textContent = fmt(g);
+  $('pct').textContent = Math.round(p * 100) + '%';
+  $('barFill').style.width = Math.min(100, p * 100) + '%';
+  const left = g - t;
+  $('msg').textContent = p >= 1 ? 'Obiettivo raggiunto! Il cammello è tutto colorato.' :
+    p >= .75 ? 'Quasi! Mancano ' + fmt(left) + ' ml.' :
+    p >= .4 ? 'Bene, continua così. Mancano ' + fmt(left) + ' ml.' :
+    p > 0 ? 'Il cammello inizia a colorarsi. Mancano ' + fmt(left) + ' ml.' : 'Il cammello ha sete. Inizia con un bicchiere!';
+  setFill(p);
+  const list = dayOf(k).entries.slice().reverse();
+  $('list').innerHTML = list.map(e => '<li><b>' + fmt(e.ml) + ' ml</b><span>' + new Date(e.t).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) + '</span><button type="button" data-t="' + Number(e.t) + '" aria-label="Rimuovi">Rimuovi</button></li>').join('');
+  $('empty').hidden = list.length > 0;
+  document.querySelector('.card h2').textContent = isToday ? 'Bevuto oggi' : 'Bevuto quel giorno';
+}
+function renderCal() {
+  const v = S.view, y = v.getFullYear(), m = v.getMonth();
+  $('month').textContent = v.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' });
+  const first = (new Date(y, m, 1).getDay() + 6) % 7, days = new Date(y, m + 1, 0).getDate();
+  const todayK = keyOf(new Date()), now = new Date();
+  let h = ['L','M','M','G','V','S','D'].map(d => '<div class="wd">' + d + '</div>').join('');
+  h += '<div></div>'.repeat(first);
+  let hits = 0, sum = 0, cnt = 0;
+  for (let d = 1; d <= days; d++) {
+    const dt = new Date(y, m, d), k = keyOf(dt), t = total(k), g = goalOf(k), p = Math.min(1, t / g);
+    const future = dt > now && k !== todayK;
+    if (t >= g) hits++;
+    if (t > 0) { sum += t; cnt++; }
+    h += '<button type="button" data-k="' + k + '" class="' + (p >= 1 ? 'full ' : '') + (k === todayK ? 'today ' : '') + (k === S.sel ? 'sel' : '') + '"' + (future ? ' disabled' : '') +
+      ' aria-label="' + d + ': ' + fmt(t) + ' ml"><i style="height:' + (p * 100) + '%"></i><span>' + d + '</span></button>';
+  }
+  $('cal').innerHTML = h;
+  $('hits').textContent = hits;
+  $('avg').textContent = cnt ? fmt(sum / cnt) : 0;
+  let s = 0, d = new Date();
+  if (total(keyOf(d)) < goalOf(keyOf(d))) d.setDate(d.getDate() - 1);
+  while (total(keyOf(d)) >= goalOf(keyOf(d)) && total(keyOf(d)) > 0) { s++; d.setDate(d.getDate() - 1); }
+  $('streak').textContent = s;
+}
+function renderSettings() {
+  const s = S.settings, a = document.activeElement;
+  const put = (id, v) => { if (a !== $(id)) $(id).value = v; };
+  put('weight', s.weight); put('activity', s.activity); put('climate', s.climate); put('goal', s.goal);
+  put('remEvery', s.rem.every); put('remFrom', s.rem.from); put('remTo', s.rem.to);
+  $('remOn').checked = !!s.rem.on;
+  $('need').textContent = fmt(needCalc());
+}
+function render() { renderToday(); renderCal(); renderSettings(); remState(); }
+
+/* ---------- actions ---------- */
+let lastAdd = null, toastT;
+function add(ml) {
+  ml = Math.round(+ml);
+  if (!(ml > 0) || ml > 5000) return;
+  const k = S.sel, was = total(k), g = goalOf(k);
+  const d = S.days[k] || (S.days[k] = { entries: [], goal: S.settings.goal });
+  if (!d.entries.length) d.goal = S.settings.goal;
+  const e = { ml, t: k === keyOf(new Date()) ? Date.now() : parseKey(k).setHours(12, 0, 0, 0) + d.entries.length * 60000 };
+  d.entries.push(e);
+  lastAdd = { k, t: e.t };
+  saveDay(k); render();
+  $('banner').classList.remove('on');
+  if (was < g && was + ml >= g) { const c = $('camel'); c.classList.remove('bounce'); void c.getBBox(); c.classList.add('bounce'); }
+  toast('+' + fmt(ml) + ' ml aggiunti');
+}
+function removeEntry(k, t) {
+  const d = S.days[k]; if (!d) return;
+  d.entries = d.entries.filter(e => e.t !== t);
+  if (!d.entries.length) delete S.days[k];
+  saveDay(k); render();
+}
+function toast(t) {
+  $('toastText').textContent = t; $('toast').classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 4000);
+}
+
+/* ---------- modal ---------- */
+$('presets').innerHTML = PRESETS.map(([ml, n]) => '<button type="button" data-ml="' + ml + '">' + ml + ' ml<small>' + n + '</small></button>').join('');
+$('quick').innerHTML = QUICK.map(ml => '<button type="button" data-ml="' + ml + '">+' + ml + '</button>').join('');
+const openM = () => { $('modal').classList.add('on'); $('custom').value = ''; $('presets').querySelector('button').focus(); };
+const closeM = () => { $('modal').classList.remove('on'); $('plus').focus(); };
+$('plus').addEventListener('click', openM);
+$('cancel').addEventListener('click', closeM);
+$('modal').addEventListener('click', e => { if (e.target === $('modal')) closeM(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('modal').classList.contains('on')) closeM(); });
+$('presets').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { add(b.dataset.ml); closeM(); } });
+$('quick').addEventListener('click', e => { const b = e.target.closest('button'); if (b) add(b.dataset.ml); });
+$('addForm').addEventListener('submit', e => { e.preventDefault(); const v = +$('custom').value; if (v > 0) { add(v); closeM(); } else $('custom').focus(); });
+$('undo').addEventListener('click', () => { if (lastAdd) { removeEntry(lastAdd.k, lastAdd.t); lastAdd = null; } $('toast').classList.remove('on'); });
+$('list').addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (b) removeEntry(S.sel, +b.dataset.t); });
+$('bannerAdd').addEventListener('click', () => { S.sel = keyOf(new Date()); add(250); });
+
+/* ---------- calendar ---------- */
+$('cal').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (b && !b.disabled) { S.sel = b.dataset.k; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
+$('prev').addEventListener('click', () => { S.view = new Date(S.view.getFullYear(), S.view.getMonth() - 1, 1); renderCal(); });
+$('next').addEventListener('click', () => { S.view = new Date(S.view.getFullYear(), S.view.getMonth() + 1, 1); renderCal(); });
+
+/* ---------- settings ---------- */
+const num = (id, lo, hi) => { const v = +$(id).value; return v >= lo && v <= hi ? v : null; };
+['weight', 'activity', 'climate'].forEach(id => $(id).addEventListener('input', () => {
+  const v = id === 'climate' ? +$(id).value : num(id, 0, id === 'weight' ? 250 : 600);
+  if (v === null) return;
+  S.settings[id] = v; $('need').textContent = fmt(needCalc()); saveSettings();
+}));
+$('goal').addEventListener('change', () => { const v = num('goal', 250, 8000); if (v) { S.settings.goal = v; const t = S.days[keyOf(new Date())]; if (t) { t.goal = v; saveDay(keyOf(new Date())); } saveSettings(); render(); } else renderSettings(); });
+$('useNeed').addEventListener('click', () => { $('goal').value = needCalc(); $('goal').dispatchEvent(new Event('change')); toast('Obiettivo: ' + fmt(needCalc()) + ' ml'); });
+
+/* ---------- reminders ---------- */
+let desk = null;
+const remFields = () => { const r = S.settings.rem; r.on = $('remOn').checked; r.every = +$('remEvery').value; r.from = $('remFrom').value || '08:00'; r.to = $('remTo').value || '22:00'; saveSettings(); remState(); };
+['remOn', 'remEvery', 'remFrom', 'remTo'].forEach(id => $(id).addEventListener('change', remFields));
+$('remOn').addEventListener('change', async () => {
+  if ($('remOn').checked && desk && desk.permissions) {
+    try { await desk.permissions.request(['notifications', 'menu-bar']); } catch (e) {}
+    setupTray(); remState();
+  } else if ($('remOn').checked && webNotif() && Notification.permission === 'default') {
+    try { await Notification.requestPermission(); } catch (e) {} remState();
+  }
+});
+async function remState() {
+  const r = S.settings.rem, btn = $('remBtn');
+  btn.hidden = true;
+  if (!r.on) { $('remStatus').textContent = 'Spenti.'; return; }
+  const base = 'Ogni ' + $('remEvery').selectedOptions[0].textContent + ', dalle ' + r.from + ' alle ' + r.to + ', finché non raggiungi l\'obiettivo.';
+  if (desk && desk.notification) {
+    let st = 'unavailable'; try { st = await desk.permissions.state('notifications'); } catch (e) {}
+    if (st === 'granted') { $('remStatus').textContent = base + ' Notifiche attive mentre l\'app è aperta (anche ridotta nella barra dei menu).'; }
+    else if (st === 'denied') { $('remStatus').textContent = 'Notifiche bloccate.'; btn.textContent = 'Apri permessi'; btn.hidden = false; btn.onclick = () => desk.permissions.manage().then(remState, () => {}); }
+    else { $('remStatus').textContent = base + ' Consenti le notifiche per riceverle.'; btn.textContent = 'Consenti notifiche'; btn.hidden = false; btn.onclick = () => desk.permissions.request(['notifications', 'menu-bar']).then(() => { setupTray(); remState(); }, () => {}); }
+    return;
+  }
+  if (webNotif()) {
+    const st = Notification.permission;
+    if (st === 'granted') { $('remStatus').textContent = base + ' Notifiche attive finché questa pagina resta aperta (anche in un\'altra scheda).'; return; }
+    if (st === 'default') { $('remStatus').textContent = base + ' Consenti le notifiche per riceverle; altrimenti compare un avviso nella pagina.'; btn.textContent = 'Consenti notifiche'; btn.hidden = false; btn.onclick = () => Notification.requestPermission().then(remState, () => {}); return; }
+  }
+  let inst = 'unavailable'; try { inst = desk && desk.install ? await desk.install.state() : 'unavailable'; } catch (e) {}
+  $('remStatus').textContent = base + ' Qui il promemoria compare come avviso nella pagina, solo se è aperta. Per le notifiche di sistema installa Gobba piena come app dall\'app desktop di Claude.';
+  if (inst === 'available' || (inst === 'installed' && desk.install.open)) {
+    btn.textContent = inst === 'available' ? 'Installa come app' : 'Apri l\'app'; btn.hidden = false;
+    btn.onclick = () => desk.install[inst === 'available' ? 'request' : 'open']().then(remState, () => {});
+  }
+}
+function webNotif() { try { return !window.claude && 'Notification' in window && window.isSecureContext; } catch (e) { return false; } }
+const mins = s => { const [h, m] = (s || '0:0').split(':').map(Number); return h * 60 + m; };
+function tick() {
+  const r = S.settings.rem; if (!r.on || !S.ready) return;
+  const now = new Date(), nm = now.getHours() * 60 + now.getMinutes();
+  if (nm < mins(r.from) || nm > mins(r.to)) return;
+  const k = keyOf(now); if (total(k) >= goalOf(k)) return;
+  const ents = dayOf(k).entries, lastDrink = ents.length ? Math.max(...ents.map(e => e.t)) : now.setHours(...r.from.split(':').map(Number), 0, 0);
+  const gap = r.every * 60000, ref = Math.max(lastDrink, S.lastNotify);
+  if (Date.now() - ref < gap) return;
+  S.lastNotify = Date.now();
+  const left = goalOf(k) - total(k);
+  const text = 'È ora di bere! Mancano ' + fmt(left) + ' ml al tuo obiettivo.';
+  $('bannerText').textContent = text; $('banner').classList.add('on');
+  if (desk && desk.notification) desk.notification.show({ body: '🐫 ' + text }).catch(() => {});
+  else if (webNotif() && Notification.permission === 'granted') { try { new Notification('Gobba piena', { body: text }); } catch (e) {} }
+}
+setInterval(tick, 30000);
+function drawIcon(px) {
+  const c = document.createElement('canvas'); c.width = c.height = px; const x = c.getContext('2d'), s = px / 256;
+  x.scale(s, s); x.fillStyle = '#1683f5'; x.beginPath(); x.roundRect(0, 0, 256, 256, 56); x.fill();
+  x.fillStyle = '#f7bd5c';
+  [[92, 120, 38], [156, 116, 36]].forEach(([a, b, r]) => { x.beginPath(); x.arc(a, b, r, 0, 7); x.fill(); });
+  x.beginPath(); x.ellipse(124, 160, 82, 40, 0, 0, 7); x.fill();
+  x.fillRect(60, 170, 18, 56); x.fillRect(170, 170, 18, 56);
+  x.beginPath(); x.moveTo(180, 165); x.quadraticCurveTo(212, 140, 206, 80); x.lineTo(232, 78); x.quadraticCurveTo(238, 160, 196, 186); x.fill();
+  x.beginPath(); x.ellipse(222, 74, 22, 17, 0, 0, 7); x.fill();
+  x.fillStyle = '#ff5a6e'; x.beginPath(); x.moveTo(62, 136); x.quadraticCurveTo(124, 100, 186, 136); x.lineTo(182, 172); x.quadraticCurveTo(124, 186, 66, 172); x.fill();
+  x.fillStyle = '#1d1d2b'; x.beginPath(); x.arc(228, 70, 5, 0, 7); x.fill();
+  return c.toDataURL('image/png');
+}
+async function setupTray() {
+  if (!desk || !desk.tray) return;
+  try {
+    if (await desk.permissions.state('menu-bar') !== 'granted') return;
+    await desk.tray.set({ icon: drawIcon(36), iconIsTemplate: false, toolTip: 'Gobba piena', menu: [
+      { label: '+ 200 ml', click: () => { S.sel = keyOf(new Date()); add(200); } },
+      { label: '+ 250 ml', click: () => { S.sel = keyOf(new Date()); add(250); } },
+      { label: '+ 500 ml', click: () => { S.sel = keyOf(new Date()); add(500); } },
+      { type: 'separator' },
+      { label: 'Apri Gobba piena', click: () => desk.window.show() }
+    ] });
+  } catch (e) {}
+}
+
+/* ---------- boot ---------- */
+loadLocal();
+render();
+$('plus').disabled = true;
+(async () => {
+  const c = window.claude;
+  if (!c || !c.use) { S.mode = 'local'; S.ready = true; $('plus').disabled = false; setSync('Salvato su questo dispositivo'); return; }
+  c.use('desktop').then(d => {
+    desk = d;
+    if (d && d.app) { d.app.dock.setIcon(drawIcon(256)).catch(() => {}); setupTray(); }
+    remState();
+  }, () => {});
+  const fallback = msg => { if (S.ready) return; S.mode = 'local'; S.ready = true; $('plus').disabled = false; setSync(msg); render(); };
+  const timer = setTimeout(() => fallback('Archivio non raggiungibile: salvo su questo dispositivo'), 10000);
+  try {
+    const [db, user] = await Promise.all([c.use('db'), c.use('user')]);
+    const uid = user ? await user.id() : null;
+    if (!db || !uid) { clearTimeout(timer); fallback('Accedi per salvare i dati ovunque; per ora salvo su questo dispositivo'); return; }
+    S.db = db; S.uid = uid;
+    db.collection('data/users/' + uid).onSnapshot(snap => {
+      if (snap.metadata.fromCache && !S.ready) {
+        apply(snap); render(); return;
+      }
+      clearTimeout(timer);
+      apply(snap);
+      if (!S.ready) {
+        S.ready = true; S.mode = 'db'; $('plus').disabled = false;
+        // first visit with cloud: carry over anything saved locally before
+        if (snap.empty) { const local = loadLocalRaw(); if (local) { Object.assign(S.settings, local.settings || {}); S.days = local.days || {}; Object.keys(S.days).forEach(saveDay); saveSettings(); } }
+      }
+      setSync('Salvato nel tuo account');
+      render();
+    }, err => { clearTimeout(timer); fallback('Archivio non disponibile: salvo su questo dispositivo'); });
+  } catch (e) { clearTimeout(timer); fallback('Salvato su questo dispositivo'); }
+})();
+function loadLocalRaw() { try { return JSON.parse(localStorage.getItem(LS) || 'null'); } catch (e) { return null; } }
+function apply(snap) {
+  if (snap.empty && !S.ready) return;
+  const days = {};
+  snap.docs.forEach(d => {
+    const v = d.data(); if (!v) return;
+    if (d.id === 'settings') { const { kind, ...rest } = v; S.settings = { ...S.settings, ...rest, rem: { ...S.settings.rem, ...(rest.rem || {}) } }; }
+    else if (v.kind === 'day' && Array.isArray(v.entries)) days[d.id] = { goal: +v.goal || S.settings.goal, entries: v.entries.map(e => ({ ml: +e.ml || 0, t: +e.t || 0 })) };
+  });
+  S.days = days;
+}
+}
+</script>
+</body>
+</html>
