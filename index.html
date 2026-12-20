@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gobba piena</title>
-<meta name="claude:search" content="Un diario dell'acqua che bevi ogni giorno, con un cammello colorato che si riempie di colore man mano che ti avvicini all'obiettivo. Premi il pulsante + per aggiungere qualsiasi quantità, calcola il fabbisogno giornaliero, imposta l'obiettivo e guarda i giorni passati in un calendario. Promemoria per bere con notifiche push anche ad app chiusa quando è aggiunto alla schermata Home. Simile a un water tracker o un'app di idratazione.">
+<meta name="claude:search" content="Un diario dell'acqua che bevi ogni giorno, con un cammello colorato che si riempie di colore man mano che ti avvicini all'obiettivo. Premi il pulsante + per aggiungere qualsiasi quantità e segna con un tasto quando vai in bagno, calcola il fabbisogno giornaliero, imposta l'obiettivo e guarda i giorni passati in un calendario. Promemoria per bere con notifiche push anche ad app chiusa quando è aggiunto alla schermata Home. Simile a un water tracker o un'app di idratazione.">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["notifications", "menu-bar"]}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -69,6 +69,16 @@ main{max-width:1240px;margin:0 auto;padding:12px 20px 40px;display:grid;gap:20px
 .cal button{position:relative;aspect-ratio:1;min-height:0;padding:0;border-radius:12px;background:var(--bg);overflow:hidden;font-weight:700;font-size:15px;border:2px solid transparent}
 .cal button i{position:absolute;left:0;right:0;bottom:0;background:var(--water);opacity:.35}
 .cal button span{position:relative}
+.cal button b{position:absolute;top:2px;right:3px;font-size:11px;line-height:1;color:light-dark(#8a6a00,#ffd23f);font-weight:800}
+.cal button.full b{color:#fff3b0}
+.peerow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#pee{background:var(--sand);color:#3b2a00;display:flex;align-items:center;gap:8px;padding:0 18px}
+#pee svg{width:20px;height:20px}
+#peeInfo{font-weight:700;color:var(--soft);font-size:15px}
+#peeList{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+#peeList li{display:flex;align-items:center;gap:4px;padding:2px 4px 2px 10px;border-radius:99px;background:light-dark(#fff1c7,#3a3110);font-weight:700;font-size:14px}
+#peeList button{min-height:32px;width:32px;padding:0;background:transparent;color:var(--coral);font-size:18px}
+.card h3{font-size:20px}
 .cal button.full{background:var(--water);color:#fff}
 .cal button.full i{display:none}
 .cal button.today{border-color:var(--coral)}
@@ -176,6 +186,10 @@ main{max-width:1240px;margin:0 auto;padding:12px 20px 40px;display:grid;gap:20px
         <button id="plus" type="button" aria-label="Aggiungi acqua">+</button>
         <div class="quick" id="quick"></div>
       </div>
+      <div class="peerow">
+        <button id="pee" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C9 7 6 10.5 6 14a6 6 0 0 0 12 0c0-3.5-3-7-6-12z" fill="#f2b705" stroke="#3b2a00" stroke-width="1.5"/></svg>Pipì</button>
+        <span id="peeInfo">Oggi: 0 volte</span>
+      </div>
     </div>
   </section>
 
@@ -184,6 +198,9 @@ main{max-width:1240px;margin:0 auto;padding:12px 20px 40px;display:grid;gap:20px
       <h2>Bevuto oggi</h2>
       <ul id="list"></ul>
       <p id="empty">Ancora niente. Premi + per aggiungere.</p>
+      <h3>Pipì</h3>
+      <ul id="peeList"></ul>
+      <p id="peeEmpty">Nessuna volta segnata.</p>
     </section>
 
     <section class="card">
@@ -272,7 +289,9 @@ function writeDoc(id, body) {
   const run = () => (body ? ref.set(body) : ref.delete()).catch(e => { setSync('Non salvato: ' + (e && e.code || 'errore')); });
   queues[id] = (queues[id] || Promise.resolve()).then(run);
 }
-const saveDay = k => { const d = S.days[k]; writeDoc(k, d && d.entries.length ? { kind: 'day', date: k, goal: d.goal, entries: d.entries } : null); };
+const peeOf = k => (S.days[k] && S.days[k].pee) || [];
+const hasData = d => !!d && (d.entries.length > 0 || (d.pee || []).length > 0);
+const saveDay = k => { const d = S.days[k]; writeDoc(k, hasData(d) ? { kind: 'day', date: k, goal: d.goal, entries: d.entries, pee: d.pee || [] } : null); };
 let setT;
 const saveSettings = () => { clearTimeout(setT); setT = setTimeout(() => writeDoc('settings', { kind: 'settings', ...S.settings }), 500); };
 const setSync = t => { $('sync').textContent = t; };
@@ -323,6 +342,10 @@ function renderToday() {
   const list = dayOf(k).entries.slice().reverse();
   $('list').innerHTML = list.map(e => '<li><b>' + fmt(e.ml) + ' ml</b><span>' + new Date(e.t).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) + '</span><button type="button" data-t="' + Number(e.t) + '" aria-label="Rimuovi">Rimuovi</button></li>').join('');
   $('empty').hidden = list.length > 0;
+  const pees = peeOf(k).slice().sort((a, b) => a - b);
+  $('peeInfo').textContent = (isToday ? 'Oggi: ' : 'Quel giorno: ') + pees.length + (pees.length === 1 ? ' volta' : ' volte') + (pees.length ? ' · ultima alle ' + hhmm(pees[pees.length - 1]) : '');
+  $('peeList').innerHTML = pees.map(t => '<li>' + hhmm(t) + '<button type="button" data-t="' + Number(t) + '" aria-label="Rimuovi ' + hhmm(t) + '">×</button></li>').join('');
+  $('peeEmpty').hidden = pees.length > 0;
   document.querySelector('.card h2').textContent = isToday ? 'Bevuto oggi' : 'Bevuto quel giorno';
 }
 function renderCal() {
@@ -339,7 +362,7 @@ function renderCal() {
     if (t >= g) hits++;
     if (t > 0) { sum += t; cnt++; }
     h += '<button type="button" data-k="' + k + '" class="' + (p >= 1 ? 'full ' : '') + (k === todayK ? 'today ' : '') + (k === S.sel ? 'sel' : '') + '"' + (future ? ' disabled' : '') +
-      ' aria-label="' + d + ': ' + fmt(t) + ' ml"><i style="height:' + (p * 100) + '%"></i><span>' + d + '</span></button>';
+      ' aria-label="' + d + ': ' + fmt(t) + ' ml, pipì ' + peeOf(k).length + '"><i style="height:' + (p * 100) + '%"></i>' + (peeOf(k).length ? '<b>' + peeOf(k).length + '</b>' : '') + '<span>' + d + '</span></button>';
   }
   $('cal').innerHTML = h;
   $('hits').textContent = hits;
@@ -378,7 +401,24 @@ function add(ml) {
 function removeEntry(k, t) {
   const d = S.days[k]; if (!d) return;
   d.entries = d.entries.filter(e => e.t !== t);
-  if (!d.entries.length) delete S.days[k];
+  if (!hasData(d)) delete S.days[k];
+  saveDay(k); render();
+}
+const hhmm = t => new Date(t).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+function addPee() {
+  const k = S.sel, isToday = k === keyOf(new Date());
+  const d = S.days[k] || (S.days[k] = { entries: [], goal: S.settings.goal });
+  d.pee = d.pee || [];
+  const t = isToday ? Date.now() : parseKey(k).setHours(12, 0, 0, 0) + d.pee.length * 60000;
+  d.pee.push(t);
+  lastAdd = { k, t, pee: true };
+  saveDay(k); render();
+  toast(isToday ? 'Segnato alle ' + hhmm(t) : 'Segnato');
+}
+function removePee(k, t) {
+  const d = S.days[k]; if (!d) return;
+  d.pee = (d.pee || []).filter(x => x !== t);
+  if (!hasData(d)) delete S.days[k];
   saveDay(k); render();
 }
 function toast(t) {
@@ -398,7 +438,9 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('modal')
 $('presets').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { add(b.dataset.ml); closeM(); } });
 $('quick').addEventListener('click', e => { const b = e.target.closest('button'); if (b) add(b.dataset.ml); });
 $('addForm').addEventListener('submit', e => { e.preventDefault(); const v = +$('custom').value; if (v > 0) { add(v); closeM(); } else $('custom').focus(); });
-$('undo').addEventListener('click', () => { if (lastAdd) { removeEntry(lastAdd.k, lastAdd.t); lastAdd = null; } $('toast').classList.remove('on'); });
+$('pee').addEventListener('click', addPee);
+$('peeList').addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (b) removePee(S.sel, +b.dataset.t); });
+$('undo').addEventListener('click', () => { if (lastAdd) { (lastAdd.pee ? removePee : removeEntry)(lastAdd.k, lastAdd.t); lastAdd = null; } $('toast').classList.remove('on'); });
 $('list').addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (b) removeEntry(S.sel, +b.dataset.t); });
 $('bannerAdd').addEventListener('click', () => { S.sel = keyOf(new Date()); add(250); });
 
@@ -595,7 +637,7 @@ function apply(snap) {
   snap.docs.forEach(d => {
     const v = d.data(); if (!v) return;
     if (d.id === 'settings') { const { kind, ...rest } = v; S.settings = { ...S.settings, ...rest, rem: { ...S.settings.rem, ...(rest.rem || {}) } }; }
-    else if (v.kind === 'day' && Array.isArray(v.entries)) days[d.id] = { goal: +v.goal || S.settings.goal, entries: v.entries.map(e => ({ ml: +e.ml || 0, t: +e.t || 0 })) };
+    else if (v.kind === 'day' && Array.isArray(v.entries)) days[d.id] = { goal: +v.goal || S.settings.goal, entries: v.entries.map(e => ({ ml: +e.ml || 0, t: +e.t || 0 })), pee: Array.isArray(v.pee) ? v.pee.map(Number).filter(x => x > 0) : [] };
   });
   S.days = days;
 }
