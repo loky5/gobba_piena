@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gobba piena</title>
-<meta name="claude:search" content="Un diario dell'acqua che bevi ogni giorno, con un cammello colorato che si riempie di colore man mano che ti avvicini all'obiettivo. Premi il pulsante + per aggiungere qualsiasi quantità e segna con un tasto quando vai in bagno, calcola il fabbisogno giornaliero, imposta l'obiettivo e guarda i giorni passati in un calendario. Promemoria per bere con notifiche push anche ad app chiusa quando è aggiunto alla schermata Home. Simile a un water tracker o un'app di idratazione.">
+<meta name="claude:search" content="Un diario dell'acqua che bevi ogni giorno, con un cammello colorato che si riempie di colore man mano che ti avvicini all'obiettivo. Le impostazioni stanno dietro l'icona a ingranaggio. Premi il pulsante + per aggiungere qualsiasi quantità e segna con un tasto quando vai in bagno, calcola il fabbisogno giornaliero, imposta l'obiettivo e guarda i giorni passati in un calendario. Promemoria per bere con notifiche push anche ad app chiusa quando è aggiunto alla schermata Home. Simile a un water tracker o un'app di idratazione.">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["notifications", "menu-bar"]}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -30,6 +30,12 @@ label{font-weight:700;font-size:14px;color:var(--soft);display:grid;gap:4px}
 header{max-width:1240px;margin:0 auto;padding:18px 20px 0;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 header h1{font-size:clamp(32px,6vw,48px);color:var(--water)}
 #sync{font-size:13px;color:var(--soft)}
+.hright{display:flex;align-items:center;gap:12px}
+#gear{width:48px;height:48px;padding:0;border-radius:50%;background:var(--card);border:2px solid var(--line);display:grid;place-items:center;color:var(--water)}
+#gear svg{width:26px;height:26px}
+.sheet.wide{width:min(620px,100%);max-height:calc(100dvh - 32px);overflow:auto;background:var(--bg)}
+.shead{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#sClose{width:44px;padding:0;font-size:26px;background:var(--card)}
 main{max-width:1240px;margin:0 auto;padding:12px 20px 40px;display:grid;gap:20px}
 .hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;align-items:center;background:linear-gradient(180deg,var(--water2),transparent 85%);border-radius:28px;padding:18px}
 @media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}}
@@ -112,7 +118,10 @@ main{max-width:1240px;margin:0 auto;padding:12px 20px 40px;display:grid;gap:20px
 <body>
 <header>
   <h1>Gobba piena</h1>
-  <span id="sync">Caricamento…</span>
+  <div class="hright">
+    <span id="sync">Caricamento…</span>
+    <button id="gear" type="button" aria-label="Impostazioni" title="Impostazioni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.6 7.6 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.5 7.5 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 1.7-1l2.4 1 2-3.4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
+  </div>
 </header>
 <main>
   <div id="banner"><span id="bannerText">È ora di un bicchiere d'acqua!</span><button id="bannerAdd" type="button">+ 250 ml</button></div>
@@ -216,7 +225,12 @@ main{max-width:1240px;margin:0 auto;padding:12px 20px 40px;display:grid;gap:20px
         <div><b id="avg">0</b>media ml/giorno</div>
       </div>
     </section>
+  </div>
+</main>
 
+<div class="modal" id="settings" role="dialog" aria-modal="true" aria-labelledby="sTitle">
+  <div class="sheet wide">
+    <div class="shead"><h2 id="sTitle">Impostazioni</h2><button id="sClose" type="button" aria-label="Chiudi">×</button></div>
     <section class="card">
       <h2>Fabbisogno e obiettivo</h2>
       <p>Stima: circa 33 ml per kg di peso, più 500 ml ogni ora di attività fisica e un extra se fa caldo.</p>
@@ -245,7 +259,7 @@ main{max-width:1240px;margin:0 auto;padding:12px 20px 40px;display:grid;gap:20px
       <div class="plusrow"><button id="remBtn" type="button" hidden></button></div>
     </section>
   </div>
-</main>
+</div>
 
 <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
   <form class="sheet" id="addForm">
@@ -434,7 +448,12 @@ const closeM = () => { $('modal').classList.remove('on'); $('plus').focus(); };
 $('plus').addEventListener('click', openM);
 $('cancel').addEventListener('click', closeM);
 $('modal').addEventListener('click', e => { if (e.target === $('modal')) closeM(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('modal').classList.contains('on')) closeM(); });
+const openS = () => { $('settings').classList.add('on'); $('sClose').focus(); };
+const closeS = () => { $('settings').classList.remove('on'); $('gear').focus(); };
+$('gear').addEventListener('click', openS);
+$('sClose').addEventListener('click', closeS);
+$('settings').addEventListener('click', e => { if (e.target === $('settings')) closeS(); });
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if ($('modal').classList.contains('on')) closeM(); else if ($('settings').classList.contains('on')) closeS(); });
 $('presets').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { add(b.dataset.ml); closeM(); } });
 $('quick').addEventListener('click', e => { const b = e.target.closest('button'); if (b) add(b.dataset.ml); });
 $('addForm').addEventListener('submit', e => { e.preventDefault(); const v = +$('custom').value; if (v > 0) { add(v); closeM(); } else $('custom').focus(); });
